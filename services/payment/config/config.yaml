@@ -1,0 +1,30 @@
+APP:
+  NAME: "payment-service"
+  VERSION: "1.0.0"
+
+GRPC:
+  PORT: ":50054"
+
+HTTP:
+  PORT: ":8081"
+
+PG:
+  URL: "postgres://postgres:password@localhost:5432/microservice_db?sslmode=disable"
+  POOL_MAX: 10
+  MAX_CONN_LIFETIME: "1h"
+
+KAFKA:
+  BROKERS:
+    - "localhost:9092"
+  CONSUMER_GROUP: "payment-service"
+  ORDER_TOPIC: "order.created"
+
+STRIPE:
+  SECRET_KEY: "sk_test_change_me_in_production"
+  WEBHOOK_SECRET: "whsec_change_me_in_production"
+
+ORDER:
+  GRPC_ADDRESS: "localhost:50053"
+
+LOG:
+  LEVEL: "debug"
