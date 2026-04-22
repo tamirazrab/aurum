@@ -1,0 +1,19 @@
+APP:
+  NAME: "user-service"
+  VERSION: "1.0.0"
+
+GRPC:
+  PORT: ":50051"
+
+PG:
+  URL: "postgres://postgres:password@localhost:5432/microservice_db?sslmode=disable"
+  POOL_MAX: 10
+  MAX_CONN_LIFETIME: "1h"
+
+LOG:
+  LEVEL: "debug"
+
+JWT:
+  SECRET: "your-jwt-secret-key-min-32-chars-change-in-production"
+  ACCESS_TTL: "15m"
+  REFRESH_TTL: "168h"
