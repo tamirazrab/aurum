@@ -1,0 +1,968 @@
+openapi: 3.1.0
+info:
+  title: go-distributed API Gateway
+  version: 1.0.0
+  description: |
+    HTTP surface for the **go-distributed** microservices demo. The gateway (Gin) forwards
+    to **user**, **product**, **order**, and **payment** services over gRPC.
+
+    ### Auth
+    - **Public:** `register`, `login`, `refresh`, `health`, Stripe webhook.
+    - **Protected:** Send `Authorization: Bearer <access_token>` from **login** (JWT).
+
+    ### Rate limiting
+    When enabled, the gateway uses a Redis-backed token bucket (see gateway config).
+
+    ### Errors
+    Most failures return **RFC 7807** Problem Details: `type`, `title`, `status`, `detail`.
+    gRPC errors are mapped to HTTP (e.g. `Unauthenticated` → 401, `NotFound` → 404).
+
+    ### Import in Yaak
+    **File → Import → OpenAPI** and select this `openapi.yaml`. Set the **base URL**
+    to your gateway (default `http://localhost:8080`). For protected routes, configure
+    **Bearer** auth with the `access_token` from **login** (or use Yaak’s auth helpers).
+
+servers:
+  - url: http://localhost:8080
+    description: Local gateway (default from config)
+
+tags:
+  - name: Health
+    description: Liveness probe (no auth).
+  - name: Auth
+    description: Registration, login, token refresh (no JWT required).
+  - name: Users
+    description: Current user profile (JWT required).
+  - name: Products
+    description: Catalog CRUD; responses use cache-aside Redis in product service (JWT).
+  - name: Orders
+    description: Create/list/get orders; ownership enforced via JWT user id (JWT).
+  - name: Payments
+    description: Stripe Checkout and payment lookup by order (JWT).
+  - name: Webhooks
+    description: Stripe → gateway; forwarded to payment service with signature verification.
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Gateway health
+      description: Returns 200 when the HTTP server is up. Does not check gRPC backends.
+      operationId: healthCheck
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+  /api/v1/auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new user
+      description: |
+        Creates a user in the user service (bcrypt password). Returns the new `user_id`.
+        Validation: `full_name` ≥2 chars, valid `email`, `password` ≥8 chars.
+      operationId: authRegister
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+            examples:
+              default:
+                value:
+                  full_name: Jane Doe
+                  email: jane@example.com
+                  password: securePass123
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterResponse"
+        "400":
+          description: Validation or bad input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "409":
+          description: Email already registered (typical)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Login
+      description: |
+        Returns **access_token** (JWT) and **refresh_token**. Use `access_token` as
+        `Authorization: Bearer …` for all protected routes. Response shape matches
+        protobuf JSON (`snake_case` field names).
+      operationId: authLogin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+            examples:
+              default:
+                value:
+                  email: jane@example.com
+                  password: securePass123
+      responses:
+        "200":
+          description: Tokens and embedded user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Refresh access token
+      description: |
+        Exchanges a valid **refresh_token** for a new token pair (same shape as login).
+      operationId: authRefresh
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: New tokens
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          description: Missing or invalid body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Invalid or expired refresh token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+  /api/v1/users/me:
+    get:
+      tags: [Users]
+      summary: Current user profile
+      description: Resolves the user id from the JWT and returns profile from user service.
+      operationId: getCurrentUser
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "401":
+          description: Missing or invalid JWT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+  /api/v1/products:
+    get:
+      tags: [Products]
+      summary: List products (paginated)
+      description: |
+        Query params: **page** (default 1), **page_size** (default 15).
+      operationId: listProducts
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 15
+      responses:
+        "200":
+          description: Paginated list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListProductsResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+    post:
+      tags: [Products]
+      summary: Create product
+      description: |
+        Validation: `name` ≥2 chars, `price` > 0, `stock` ≥ 0. `description` optional.
+      operationId: createProduct
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProductRequest"
+            examples:
+              default:
+                value:
+                  name: Widget
+                  description: A fine widget
+                  price: 29.99
+                  stock: 100
+      responses:
+        "201":
+          description: Created product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+  /api/v1/products/{id}:
+    get:
+      tags: [Products]
+      summary: Get product by ID
+      operationId: getProduct
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      responses:
+        "200":
+          description: Product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+        "400":
+          description: Invalid id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+    put:
+      tags: [Products]
+      summary: Update product
+      operationId: updateProduct
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProductRequest"
+      responses:
+        "200":
+          description: Updated product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+        "400":
+          description: Invalid id or body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+    delete:
+      tags: [Products]
+      summary: Delete product
+      operationId: deleteProduct
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      responses:
+        "204":
+          description: Deleted (empty body)
+        "400":
+          description: Invalid id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+  /api/v1/orders:
+    get:
+      tags: [Orders]
+      summary: List orders for current user
+      description: |
+        Pagination: **page** (default 1), **page_size** (default 15). User id comes from JWT.
+      operationId: listOrders
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 15
+      responses:
+        "200":
+          description: Paginated orders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListOrdersResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+    post:
+      tags: [Orders]
+      summary: Create order
+      description: |
+        Order service checks stock via product gRPC, persists order + **transactional outbox**
+        event; a relay publishes to Kafka for payment flow. At least one line item required.
+      operationId: createOrder
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrderRequest"
+            examples:
+              default:
+                value:
+                  items:
+                    - product_id: 1
+                      quantity: 2
+      responses:
+        "201":
+          description: Created order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "400":
+          description: Validation or business rule failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+  /api/v1/orders/{id}:
+    get:
+      tags: [Orders]
+      summary: Get order by ID
+      description: |
+        **IDOR protection:** `user_id` from JWT must own the order.
+      operationId: getOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      responses:
+        "200":
+          description: Order with line items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "400":
+          description: Invalid order id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Order belongs to another user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: Order not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+  /api/v1/payments/order/{order_id}:
+    get:
+      tags: [Payments]
+      summary: Get payment by order ID
+      description: |
+        **IDOR protection:** JWT user must match payment's `user_id`.
+      operationId: getPaymentByOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          description: Order id
+          schema:
+            type: integer
+            format: int64
+            example: 1
+      responses:
+        "200":
+          description: Payment record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentResponse"
+        "400":
+          description: Invalid order id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: Payment or order not found / wrong owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+  /api/v1/payments/checkout:
+    post:
+      tags: [Payments]
+      summary: Start Stripe Checkout
+      description: |
+        Creates a Stripe Checkout Session; returns **checkout_url** to open in a browser.
+        `success_url` and `cancel_url` must be valid URLs (Gin `url` validator).
+        Order must belong to the authenticated user.
+      operationId: initiateCheckout
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InitiateCheckoutRequest"
+            examples:
+              default:
+                value:
+                  order_id: 1
+                  customer_email: jane@example.com
+                  success_url: http://localhost:3000/success
+                  cancel_url: http://localhost:3000/cancel
+      responses:
+        "200":
+          description: Checkout session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InitiateCheckoutResponse"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: Order not found or not owned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+  /api/v1/webhooks/stripe:
+    post:
+      tags: [Webhooks]
+      summary: Stripe webhook endpoint
+      description: |
+        **Not for manual testing with arbitrary JSON.** Stripe sends a signed payload;
+        the gateway requires header **Stripe-Signature** and forwards **raw body** to the
+        payment service for verification.
+
+        For local testing use [Stripe CLI](https://stripe.com/docs/stripe-cli):
+        `stripe listen --forward-to localhost:8080/api/v1/webhooks/stripe`
+      operationId: stripeWebhook
+      parameters:
+        - name: Stripe-Signature
+          in: header
+          required: true
+          description: Stripe signing header (e.g. `t=...,v1=...`)
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Raw Stripe Event JSON (as sent by Stripe)
+      responses:
+        "200":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  received:
+                    type: boolean
+                    example: true
+        "400":
+          description: Missing signature or bad body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Invalid webhook signature or verification failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Paste **access_token** from `/api/v1/auth/login`.
+
+  parameters:
+    ProductId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+      example: 1
+    OrderId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+      example: 1
+
+  schemas:
+    ProblemDetails:
+      type: object
+      description: RFC 7807 Problem Details (gateway error format)
+      properties:
+        type:
+          type: string
+          example: "about:blank"
+        title:
+          type: string
+          example: Bad Request
+        status:
+          type: integer
+          example: 400
+        detail:
+          type: string
+          example: "Key: 'Email' Error:Field validation for 'Email' failed on the 'email' tag"
+
+    RegisterRequest:
+      type: object
+      required: [full_name, email, password]
+      properties:
+        full_name:
+          type: string
+          minLength: 2
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+
+    RegisterResponse:
+      type: object
+      required: [user_id]
+      properties:
+        user_id:
+          type: integer
+          format: int64
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+
+    LoginResponse:
+      type: object
+      properties:
+        access_token:
+          type: string
+        access_token_expires_at:
+          type: string
+        refresh_token:
+          type: string
+        refresh_token_expires_at:
+          type: string
+        user:
+          $ref: "#/components/schemas/UserResponse"
+
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token:
+          type: string
+
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        full_name:
+          type: string
+        email:
+          type: string
+          format: email
+        created_at:
+          type: string
+          description: ISO-8601 timestamp string
+
+    CreateProductRequest:
+      type: object
+      required: [name, price, stock]
+      properties:
+        name:
+          type: string
+          minLength: 2
+        description:
+          type: string
+        price:
+          type: number
+          format: double
+          exclusiveMinimum: 0
+        stock:
+          type: integer
+          format: int32
+          minimum: 0
+
+    UpdateProductRequest:
+      type: object
+      required: [name, price, stock]
+      properties:
+        name:
+          type: string
+          minLength: 2
+        description:
+          type: string
+        price:
+          type: number
+          format: double
+          exclusiveMinimum: 0
+        stock:
+          type: integer
+          format: int32
+          minimum: 0
+
+    ProductResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        stock:
+          type: integer
+          format: int32
+        created_at:
+          type: string
+        updated_at:
+          type: string
+
+    ListProductsResponse:
+      type: object
+      properties:
+        products:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductResponse"
+        total_count:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        total_pages:
+          type: integer
+          format: int32
+
+    CreateOrderRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [product_id, quantity]
+            properties:
+              product_id:
+                type: integer
+                format: int64
+                minimum: 1
+              quantity:
+                type: integer
+                format: int32
+                minimum: 1
+
+    OrderItemResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        product_id:
+          type: integer
+          format: int64
+        quantity:
+          type: integer
+          format: int32
+        unit_price:
+          type: number
+
+    OrderResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        user_id:
+          type: integer
+          format: int64
+        total_price:
+          type: number
+        status:
+          type: string
+          description: Order lifecycle status (e.g. pending, paid)
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItemResponse"
+        created_at:
+          type: string
+        updated_at:
+          type: string
+
+    ListOrdersResponse:
+      type: object
+      properties:
+        orders:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderResponse"
+        total_count:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        total_pages:
+          type: integer
+          format: int32
+
+    PaymentResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        order_id:
+          type: integer
+          format: int64
+        user_id:
+          type: integer
+          format: int64
+        amount:
+          type: number
+        currency:
+          type: string
+          example: usd
+        status:
+          type: string
+          description: e.g. pending, processing, paid, failed, refunded
+        stripe_session_id:
+          type: string
+        stripe_payment_intent:
+          type: string
+        created_at:
+          type: string
+        paid_at:
+          type: string
+
+    InitiateCheckoutRequest:
+      type: object
+      required: [order_id, customer_email, success_url, cancel_url]
+      properties:
+        order_id:
+          type: integer
+          format: int64
+        customer_email:
+          type: string
+          format: email
+        success_url:
+          type: string
+          format: uri
+        cancel_url:
+          type: string
+          format: uri
+
+    InitiateCheckoutResponse:
+      type: object
+      properties:
+        payment_id:
+          type: integer
+          format: int64
+        checkout_url:
+          type: string
+          format: uri
+        session_id:
+          type: string
+        status:
+          type: string
+        expires_at:
+          type: string
