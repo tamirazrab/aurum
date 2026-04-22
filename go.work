@@ -1,0 +1,11 @@
+go 1.25.0
+
+use (
+	.
+	./e2e
+	./services/gateway
+	./services/order
+	./services/payment
+	./services/product
+	./services/user
+)
