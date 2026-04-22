@@ -1,0 +1,24 @@
+APP:
+  NAME: "order-service"
+  VERSION: "1.0.0"
+
+GRPC:
+  PORT: ":50053"
+
+PG:
+  URL: "postgres://postgres:password@localhost:5432/microservice_db?sslmode=disable"
+  POOL_MAX: 10
+  MAX_CONN_LIFETIME: "1h"
+
+REDIS:
+  URL: "redis://localhost:6379"
+
+KAFKA:
+  BROKERS:
+    - "localhost:9092"
+
+PRODUCT:
+  GRPC_ADDRESS: "localhost:50052"
+
+LOG:
+  LEVEL: "debug"
