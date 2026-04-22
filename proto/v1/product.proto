@@ -1,0 +1,61 @@
+syntax = "proto3";
+
+package product.v1;
+
+option go_package = "github.com/ducnpdev/godev-kit/proto/gen/go/productv1";
+
+// ProductService provides CRUD operations for the product catalog.
+service ProductService {
+  rpc CreateProduct(CreateProductRequest)  returns (ProductResponse);
+  rpc GetProduct(GetProductRequest)        returns (ProductResponse);
+  rpc ListProducts(ListProductsRequest)    returns (ListProductsResponse);
+  rpc UpdateProduct(UpdateProductRequest)  returns (ProductResponse);
+  rpc DeleteProduct(DeleteProductRequest)  returns (EmptyResponse);
+}
+
+message CreateProductRequest {
+  string name        = 1;
+  string description = 2;
+  double price       = 3;
+  int32  stock       = 4;
+}
+
+message GetProductRequest {
+  int64 product_id = 1;
+}
+
+message ListProductsRequest {
+  int32 page      = 1;
+  int32 page_size = 2;
+}
+
+message UpdateProductRequest {
+  int64  product_id  = 1;
+  string name        = 2;
+  string description = 3;
+  double price       = 4;
+  int32  stock       = 5;
+}
+
+message DeleteProductRequest {
+  int64 product_id = 1;
+}
+
+message ProductResponse {
+  int64  id          = 1;
+  string name        = 2;
+  string description = 3;
+  double price       = 4;
+  int32  stock       = 5;
+  string created_at  = 6;
+  string updated_at  = 7;
+}
+
+message ListProductsResponse {
+  repeated ProductResponse products = 1;
+  int64 total_count                 = 2;
+  int32 page                        = 3;
+  int32 total_pages                 = 4;
+}
+
+message EmptyResponse {}

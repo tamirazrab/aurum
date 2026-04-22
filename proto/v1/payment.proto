@@ -1,0 +1,70 @@
+syntax = "proto3";
+
+package payment.v1;
+
+option go_package = "github.com/ducnpdev/godev-kit/proto/gen/go/paymentv1";
+
+// PaymentService handles payment processing with Stripe integration.
+service PaymentService {
+  // CreatePayment creates a payment record for an order (called by Kafka consumer).
+  rpc CreatePayment(CreatePaymentRequest) returns (PaymentResponse);
+
+  // GetPaymentByOrderID retrieves the payment associated with an order.
+  rpc GetPaymentByOrderID(GetPaymentByOrderIDRequest) returns (PaymentResponse);
+
+  // InitiateCheckout creates a Stripe Checkout Session and returns the URL.
+  rpc InitiateCheckout(InitiateCheckoutRequest) returns (InitiateCheckoutResponse);
+
+  // HandleWebhook processes Stripe webhook events (called by HTTP endpoint).
+  rpc HandleWebhook(WebhookRequest) returns (WebhookResponse);
+}
+
+message CreatePaymentRequest {
+  int64  order_id = 1;
+  int64  user_id  = 2;
+  double amount   = 3;
+  string currency = 4; // ISO 4217, e.g. "usd"
+}
+
+message GetPaymentByOrderIDRequest {
+  int64 order_id = 1;
+  int64 user_id  = 2; // Validates ownership — prevents IDOR
+}
+
+message InitiateCheckoutRequest {
+  int64  order_id       = 1;
+  int64  user_id        = 2;
+  string customer_email = 3;
+  string success_url    = 4;
+  string cancel_url     = 5;
+}
+
+message InitiateCheckoutResponse {
+  int64  payment_id  = 1;
+  string checkout_url = 2; // Stripe Checkout Session URL
+  string session_id   = 3;
+  string status        = 4;
+  string expires_at    = 5;
+}
+
+message WebhookRequest {
+  bytes  raw_body  = 1;
+  string signature = 2;
+}
+
+message WebhookResponse {
+  bool received = 1;
+}
+
+message PaymentResponse {
+  int64  id                     = 1;
+  int64  order_id               = 2;
+  int64  user_id                = 3;
+  double amount                 = 4;
+  string currency               = 5;
+  string status                 = 6;  // pending, processing, paid, failed, refunded
+  string stripe_session_id      = 7;
+  string stripe_payment_intent  = 8;
+  string created_at             = 9;
+  string paid_at                = 10;
+}
