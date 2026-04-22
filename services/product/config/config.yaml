@@ -1,0 +1,17 @@
+APP:
+  NAME: "product-service"
+  VERSION: "1.0.0"
+
+GRPC:
+  PORT: ":50052"
+
+PG:
+  URL: "postgres://postgres:password@localhost:5432/microservice_db?sslmode=disable"
+  POOL_MAX: 10
+  MAX_CONN_LIFETIME: "1h"
+
+REDIS:
+  URL: "redis://localhost:6379"
+
+LOG:
+  LEVEL: "debug"
