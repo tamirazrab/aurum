@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/ducnpdev/godev-kit/internal/controller/http/v1/request"
 	"github.com/ducnpdev/godev-kit/internal/entity"
 	"github.com/gin-gonic/gin"
+	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 )
@@ -86,12 +88,8 @@ func (m *MockLogger) Fatal(message interface{}, args ...interface{}) {
 	m.Called(message, args)
 }
 
-func (m *MockLogger) Zerolog() interface{} {
-	return nil
-}
-
-func (m *MockLogger) ZerologPtr() interface{} {
-	return nil
+func (m *MockLogger) Zerolog() zerolog.Logger {
+	return zerolog.New(io.Discard)
 }
 
 func setupRouter() *gin.Engine {
@@ -384,6 +382,7 @@ func TestNewUserRoutes_ListUsers(t *testing.T) {
 			mockLogger.On("Error", mock.Anything, mock.Anything, mock.Anything).Return()
 			mockLogger.On("Warn", mock.Anything, mock.Anything).Return()
 			mockLogger.On("Info", mock.Anything, mock.Anything).Return()
+			mockLogger.On("Debug", mock.Anything, mock.Anything).Return()
 			tt.mockSetup(mockUserUseCase)
 
 			apiV1Group := router.Group("/v1")

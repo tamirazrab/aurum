@@ -1,10 +1,10 @@
 package v1
 
 import (
-	userv1 "github.com/ducnpdev/godev-kit/proto/gen/go/userv1"
-	productv1 "github.com/ducnpdev/godev-kit/proto/gen/go/productv1"
 	orderv1 "github.com/ducnpdev/godev-kit/proto/gen/go/orderv1"
 	paymentv1 "github.com/ducnpdev/godev-kit/proto/gen/go/paymentv1"
+	productv1 "github.com/ducnpdev/godev-kit/proto/gen/go/productv1"
+	userv1 "github.com/ducnpdev/godev-kit/proto/gen/go/userv1"
 	"github.com/rs/zerolog"
 )
 

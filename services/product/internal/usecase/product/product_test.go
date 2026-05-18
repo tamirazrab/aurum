@@ -22,18 +22,23 @@ type mockProductRepo struct {
 func (m *mockProductRepo) Create(ctx context.Context, p entity.Product) (*entity.Product, error) {
 	return m.createFn(ctx, p)
 }
+
 func (m *mockProductRepo) GetByID(ctx context.Context, id int64) (*entity.Product, error) {
 	return m.getByIDFn(ctx, id)
 }
+
 func (m *mockProductRepo) List(ctx context.Context, offset, limit int) ([]entity.Product, int64, error) {
 	return m.listFn(ctx, offset, limit)
 }
+
 func (m *mockProductRepo) Update(ctx context.Context, p entity.Product) (*entity.Product, error) {
 	return m.updateFn(ctx, p)
 }
+
 func (m *mockProductRepo) Delete(ctx context.Context, id int64) error {
 	return m.deleteFn(ctx, id)
 }
+
 func (m *mockProductRepo) DecrementStock(ctx context.Context, productID int64, quantity int32) error {
 	return nil
 }
@@ -45,6 +50,7 @@ type mockProductCache struct {
 func newMockCache() *mockProductCache {
 	return &mockProductCache{store: make(map[int64]*entity.Product)}
 }
+
 func (m *mockProductCache) Get(_ context.Context, productID int64) (*entity.Product, error) {
 	p, ok := m.store[productID]
 	if !ok {
@@ -52,14 +58,17 @@ func (m *mockProductCache) Get(_ context.Context, productID int64) (*entity.Prod
 	}
 	return p, nil
 }
+
 func (m *mockProductCache) Set(_ context.Context, product *entity.Product, _ time.Duration) error {
 	m.store[product.ID] = product
 	return nil
 }
+
 func (m *mockProductCache) Invalidate(_ context.Context, productID int64) error {
 	delete(m.store, productID)
 	return nil
 }
+
 func (m *mockProductCache) InvalidateList(_ context.Context) error {
 	return nil
 }

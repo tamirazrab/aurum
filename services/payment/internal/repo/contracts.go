@@ -45,8 +45,8 @@ type CheckoutResult struct {
 
 // WebhookEvent represents a parsed Stripe webhook event.
 type WebhookEvent struct {
-	Type      string
-	SessionID string
+	Type            string
+	SessionID       string
 	PaymentIntentID string
 }
 

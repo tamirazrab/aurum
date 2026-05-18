@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/ducnpdev/godev-kit/services/gateway/internal/controller/http/middleware"
 	pb "github.com/ducnpdev/godev-kit/proto/gen/go/paymentv1"
+	"github.com/ducnpdev/godev-kit/services/gateway/internal/controller/http/middleware"
 	"github.com/gin-gonic/gin"
 )
 

@@ -3,6 +3,7 @@ package payment
 import (
 	"context"
 	"encoding/json"
+
 	"github.com/ducnpdev/godev-kit/services/payment/internal/entity"
 	"github.com/rs/zerolog"
 	"github.com/segmentio/kafka-go"
@@ -84,4 +85,3 @@ func StartOrderCreatedConsumer(
 			Msg("kafka consumer - payment created for order")
 	}
 }
-

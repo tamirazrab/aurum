@@ -60,7 +60,6 @@ func RateLimiter(client *redis.Client, requestsPerSecond, burstSize int, enabled
 			requestsPerSecond,
 			now,
 		).Int()
-
 		if err != nil {
 			// Fail open: allow the request but warn
 			logger.Warn().Err(err).Str("ip", c.ClientIP()).Msg("rate limiter - Redis eval failed, allowing request")

@@ -55,7 +55,7 @@ func New(
 // between the database and the message broker.
 func (uc *UseCase) CreateOrder(ctx context.Context, input entity.CreateOrderInput) (*entity.Order, error) {
 	var totalPrice float64
-	var orderItems []entity.OrderItem
+	orderItems := make([]entity.OrderItem, 0, len(input.Items))
 
 	for _, item := range input.Items {
 		product, err := uc.productServiceClient.GetProduct(ctx, item.ProductID)

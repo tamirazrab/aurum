@@ -1,9 +1,9 @@
 package grpc
 
 import (
+	pb "github.com/ducnpdev/godev-kit/proto/gen/go/paymentv1"
 	v1 "github.com/ducnpdev/godev-kit/services/payment/internal/controller/grpc/v1"
 	"github.com/ducnpdev/godev-kit/services/payment/internal/usecase"
-	pb "github.com/ducnpdev/godev-kit/proto/gen/go/paymentv1"
 	"github.com/rs/zerolog"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"

@@ -2,6 +2,7 @@ package user_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -10,12 +11,11 @@ import (
 	"github.com/ducnpdev/godev-kit/services/user/internal/entity"
 	usecase "github.com/ducnpdev/godev-kit/services/user/internal/usecase/user"
 	"github.com/rs/zerolog"
-	"errors"
 )
 
 // mockUserRepo is a simple test double for repo.UserRepo.
 type mockUserRepo struct {
-	users map[string]*entity.User
+	users  map[string]*entity.User
 	nextID int64
 }
 
@@ -58,7 +58,6 @@ func TestRegister_Success(t *testing.T) {
 		Email:    "john@example.com",
 		Password: "securePassword123",
 	})
-
 	if err != nil {
 		t.Fatalf("expected no error, got: %v", err)
 	}
@@ -98,7 +97,6 @@ func TestLogin_Success(t *testing.T) {
 	tokenPair, user, err := uc.Login(context.Background(), entity.LoginInput{
 		Email: "john@example.com", Password: "securePassword123",
 	})
-
 	if err != nil {
 		t.Fatalf("expected no error, got: %v", err)
 	}

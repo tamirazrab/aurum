@@ -2,9 +2,9 @@ package payment_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
-	"errors"
 
 	"github.com/ducnpdev/godev-kit/pkg/errutil"
 	"github.com/ducnpdev/godev-kit/services/payment/internal/entity"
@@ -109,7 +109,6 @@ func TestCreatePayment_Success(t *testing.T) {
 	payment, err := uc.CreatePayment(context.Background(), entity.CreatePaymentInput{
 		OrderID: 1, UserID: 42, Amount: 99.99, Currency: "usd",
 	})
-
 	if err != nil {
 		t.Fatalf("expected no error, got: %v", err)
 	}
@@ -132,7 +131,6 @@ func TestCreatePayment_Idempotent(t *testing.T) {
 	second, err := uc.CreatePayment(context.Background(), entity.CreatePaymentInput{
 		OrderID: 1, UserID: 42, Amount: 99.99, Currency: "usd",
 	})
-
 	if err != nil {
 		t.Fatalf("expected no error on idempotent create, got: %v", err)
 	}

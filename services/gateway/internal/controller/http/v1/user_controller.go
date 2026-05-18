@@ -3,8 +3,8 @@ package v1
 import (
 	"net/http"
 
-	"github.com/ducnpdev/godev-kit/services/gateway/internal/controller/http/middleware"
 	pb "github.com/ducnpdev/godev-kit/proto/gen/go/userv1"
+	"github.com/ducnpdev/godev-kit/services/gateway/internal/controller/http/middleware"
 	"github.com/gin-gonic/gin"
 )
 

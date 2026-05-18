@@ -3,9 +3,9 @@ package http
 import (
 	"time"
 
+	pkgotel "github.com/ducnpdev/godev-kit/pkg/otel"
 	"github.com/ducnpdev/godev-kit/services/gateway/internal/controller/http/middleware"
 	v1 "github.com/ducnpdev/godev-kit/services/gateway/internal/controller/http/v1"
-	pkgotel "github.com/ducnpdev/godev-kit/pkg/otel"
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/go-redis/redis/v8"

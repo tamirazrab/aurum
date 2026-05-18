@@ -5,9 +5,9 @@ import (
 	"time"
 
 	"github.com/ducnpdev/godev-kit/pkg/errutil"
+	pb "github.com/ducnpdev/godev-kit/proto/gen/go/productv1"
 	"github.com/ducnpdev/godev-kit/services/product/internal/entity"
 	"github.com/ducnpdev/godev-kit/services/product/internal/usecase"
-	pb "github.com/ducnpdev/godev-kit/proto/gen/go/productv1"
 	"github.com/rs/zerolog"
 )
 
@@ -24,7 +24,10 @@ func NewProductHandler(productUseCase usecase.ProductUseCase, logger zerolog.Log
 
 func (h *ProductHandler) CreateProduct(ctx context.Context, req *pb.CreateProductRequest) (*pb.ProductResponse, error) {
 	product, err := h.productUseCase.Create(ctx, entity.CreateProductInput{
-		Name: req.Name, Description: req.Description, Price: req.Price, Stock: req.Stock,
+		Name: req.Name, 
+    Description: req.Description, 
+    Price: req.Price, 
+    Stock: req.Stock,
 	})
 	if err != nil {
 		return nil, errutil.ToGRPCStatus(err)

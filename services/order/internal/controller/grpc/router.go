@@ -1,9 +1,9 @@
 package grpc
 
 import (
+	pb "github.com/ducnpdev/godev-kit/proto/gen/go/orderv1"
 	v1 "github.com/ducnpdev/godev-kit/services/order/internal/controller/grpc/v1"
 	"github.com/ducnpdev/godev-kit/services/order/internal/usecase"
-	pb "github.com/ducnpdev/godev-kit/proto/gen/go/orderv1"
 	"github.com/rs/zerolog"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"

@@ -2,14 +2,14 @@ package order_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
-	"errors"
 
 	"github.com/ducnpdev/godev-kit/pkg/errutil"
 	"github.com/ducnpdev/godev-kit/services/order/internal/entity"
-	orderUC "github.com/ducnpdev/godev-kit/services/order/internal/usecase/order"
 	"github.com/ducnpdev/godev-kit/services/order/internal/repo"
+	orderUC "github.com/ducnpdev/godev-kit/services/order/internal/usecase/order"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rs/zerolog"

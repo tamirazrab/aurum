@@ -9,16 +9,16 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/ducnpdev/godev-kit/pkg/logger"
+	"github.com/ducnpdev/godev-kit/services/gateway/config"
 	httpRouter "github.com/ducnpdev/godev-kit/services/gateway/internal/controller/http"
 	v1 "github.com/ducnpdev/godev-kit/services/gateway/internal/controller/http/v1"
-	"github.com/ducnpdev/godev-kit/services/gateway/config"
-	"github.com/ducnpdev/godev-kit/pkg/logger"
 
-	userv1 "github.com/ducnpdev/godev-kit/proto/gen/go/userv1"
-	productv1 "github.com/ducnpdev/godev-kit/proto/gen/go/productv1"
+	pkgotel "github.com/ducnpdev/godev-kit/pkg/otel"
 	orderv1 "github.com/ducnpdev/godev-kit/proto/gen/go/orderv1"
 	paymentv1 "github.com/ducnpdev/godev-kit/proto/gen/go/paymentv1"
-	pkgotel "github.com/ducnpdev/godev-kit/pkg/otel"
+	productv1 "github.com/ducnpdev/godev-kit/proto/gen/go/productv1"
+	userv1 "github.com/ducnpdev/godev-kit/proto/gen/go/userv1"
 
 	"github.com/go-redis/redis/v8"
 	"google.golang.org/grpc"
@@ -87,7 +87,9 @@ func Run(cfg *config.Config) {
 	l.Info("shutting down api gateway...")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	server.Shutdown(ctx)
+	if err := server.Shutdown(ctx); err != nil {
+		l.Error(fmt.Errorf("app - Run - server.Shutdown: %w", err))
+	}
 }
 
 func mustDial(l *logger.Logger, address string) *grpc.ClientConn {

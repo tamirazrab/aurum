@@ -5,9 +5,9 @@ import (
 	"time"
 
 	"github.com/ducnpdev/godev-kit/pkg/errutil"
+	pb "github.com/ducnpdev/godev-kit/proto/gen/go/userv1"
 	"github.com/ducnpdev/godev-kit/services/user/internal/entity"
 	"github.com/ducnpdev/godev-kit/services/user/internal/usecase"
-	pb "github.com/ducnpdev/godev-kit/proto/gen/go/userv1"
 	"github.com/rs/zerolog"
 )
 

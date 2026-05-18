@@ -12,10 +12,10 @@ import (
 
 // UseCase implements payment business logic with Stripe integration.
 type UseCase struct {
-	paymentRepo  repo.PaymentRepo
-	gateway      repo.PaymentGateway
-	orderClient  repo.OrderServiceClient
-	logger       zerolog.Logger
+	paymentRepo repo.PaymentRepo
+	gateway     repo.PaymentGateway
+	orderClient repo.OrderServiceClient
+	logger      zerolog.Logger
 }
 
 func New(

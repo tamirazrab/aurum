@@ -1,6 +1,6 @@
-.PHONY: proto lint test e2e-test build docker-build docker-up docker-down k8s-apply help \
+.PHONY: proto lint lint-root lint-services test test-root test-services e2e-test build docker-build docker-up docker-down k8s-apply help \
        run-gateway run-user run-product run-order run-payment \
-       coverage migrate-up migrate-down check mocks tidy
+       coverage coverage-root coverage-services migrate-up migrate-down check mocks tidy
 
 SERVICES := gateway user product order payment
 
@@ -32,36 +32,60 @@ run-payment:
 proto:
 	cd proto && buf generate
 
-## lint: Run golangci-lint on all services
-lint:
+## lint: Run golangci-lint on all service modules (same as before; root shared code: see lint-root)
+lint: lint-services
+
+## lint-root: golangci on root module packages (excludes examples/); optional — may report existing issues
+lint-root:
+	@echo "==> Linting root module (internal, pkg, config, cmd)"
+	golangci-lint run --config .golangci.yml ./internal/... ./pkg/... ./config/... ./cmd/...
+
+## lint-services: golangci on each service sub-module
+lint-services:
 	@for svc in $(SERVICES); do \
 		echo "==> Linting $$svc"; \
-		cd services/$$svc && golangci-lint run --config ../../.golangci.yml ./... && cd ../..; \
+		( cd "services/$$svc" && golangci-lint run --config ../../.golangci.yml ./... ) || exit 1; \
 	done
 
-## test: Run tests on all services
-test:
+## test: Run unit tests on root module then all services (e2e and integration-tagged tests excluded)
+test: test-root test-services
+
+## test-root: internal/, pkg/, and other root-module packages (not examples integration tests)
+test-root:
+	@echo "==> Testing root module (./internal/... ./pkg/... ./config/... ./cmd/...)"
+	go test -v -race -count=1 ./internal/... ./pkg/... ./config/... ./cmd/...
+
+## test-services: all microservice modules (workspace members under services/*)
+test-services:
 	@for svc in $(SERVICES); do \
 		echo "==> Testing $$svc"; \
-		cd services/$$svc && go test -v -race -count=1 ./... && cd ../..; \
+		( cd "services/$$svc" && go test -v -race -count=1 ./... ) || exit 1; \
 	done
 
 ## e2e-test: Run HTTP integration tests against a running stack (docker compose + migrate-up)
 e2e-test:
 	cd e2e && go test -tags=e2e -v -count=1 -timeout 5m ./...
 
-## coverage: Run tests with coverage report
-coverage:
+## coverage: Run tests with coverage report (root module + all services; excludes e2e / -tags=integration)
+coverage: coverage-root coverage-services
+
+## coverage-root: coverage for shared packages
+coverage-root:
+	@echo "==> Coverage root module"
+	go test -coverprofile=coverage-root.out ./internal/... ./pkg/... ./config/... ./cmd/... && go tool cover -func=coverage-root.out
+
+## coverage-services: per-service coverage (same as before)
+coverage-services:
 	@for svc in $(SERVICES); do \
 		echo "==> Coverage $$svc"; \
-		cd services/$$svc && go test -coverprofile=coverage.out ./... && go tool cover -func=coverage.out && cd ../..; \
+		( cd "services/$$svc" && go test -coverprofile=coverage.out ./... && go tool cover -func=coverage.out ) || exit 1; \
 	done
 
 ## build: Build all service binaries
 build:
 	@for svc in $(SERVICES); do \
 		echo "==> Building $$svc"; \
-		cd services/$$svc && go build -o ../../bin/$$svc ./cmd/app && cd ../..; \
+		( cd "services/$$svc" && go build -o "../../bin/$$svc" ./cmd/app ) || exit 1; \
 	done
 
 ## check: Run lint + test + build in one shot (excludes e2e; run `make e2e-test` separately)
@@ -72,7 +96,7 @@ check: lint test build
 mocks:
 	@for svc in $(SERVICES); do \
 		echo "==> Generating mocks for $$svc"; \
-		cd services/$$svc && go generate ./... && cd ../..; \
+		( cd "services/$$svc" && go generate ./... ) || exit 1; \
 	done
 
 ## tidy: Run go mod tidy on all modules
@@ -80,7 +104,7 @@ tidy:
 	go work sync
 	@for svc in $(SERVICES); do \
 		echo "==> Tidying $$svc"; \
-		cd services/$$svc && go mod tidy && cd ../..; \
+		( cd "services/$$svc" && go mod tidy ) || exit 1; \
 	done
 
 ## --- Infrastructure ---

@@ -45,7 +45,7 @@ func (uc *UseCase) Create(ctx context.Context, input entity.CreateProductInput) 
 		return nil, fmt.Errorf("UseCase - Create - productRepo.Create: %w", err)
 	}
 
-	uc.productCache.InvalidateList(ctx)
+	_ = uc.productCache.InvalidateList(ctx)
 	uc.logger.Info().Int64("product_id", product.ID).Msg("product created")
 
 	return product, nil
@@ -64,7 +64,7 @@ func (uc *UseCase) GetByID(ctx context.Context, productID int64) (*entity.Produc
 		return nil, fmt.Errorf("UseCase - GetByID - productRepo.GetByID: %w", err)
 	}
 
-	uc.productCache.Set(ctx, product, productCacheTTL)
+	_ = uc.productCache.Set(ctx, product, productCacheTTL)
 
 	return product, nil
 }
@@ -116,8 +116,8 @@ func (uc *UseCase) Update(ctx context.Context, input entity.UpdateProductInput) 
 		return nil, fmt.Errorf("UseCase - Update - productRepo.Update: %w", err)
 	}
 
-	uc.productCache.Invalidate(ctx, input.ID)
-	uc.productCache.InvalidateList(ctx)
+	_ = uc.productCache.Invalidate(ctx, input.ID)
+	_ = uc.productCache.InvalidateList(ctx)
 	uc.logger.Info().Int64("product_id", product.ID).Msg("product updated")
 
 	return product, nil
@@ -129,8 +129,8 @@ func (uc *UseCase) Delete(ctx context.Context, productID int64) error {
 		return fmt.Errorf("UseCase - Delete - productRepo.Delete: %w", err)
 	}
 
-	uc.productCache.Invalidate(ctx, productID)
-	uc.productCache.InvalidateList(ctx)
+	_ = uc.productCache.Invalidate(ctx, productID)
+	_ = uc.productCache.InvalidateList(ctx)
 	uc.logger.Info().Int64("product_id", productID).Msg("product deleted")
 
 	return nil
